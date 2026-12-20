@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Cj custom — Inventario y Ventas</title>
+<title>Cj custom v5 — Inventario y Ventas</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" content="#6d28d9" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -78,6 +78,8 @@ button:active:not(:disabled){transform:scale(.98)}
 .badge-low{background:var(--warn-soft);color:var(--warn)}
 .badge-out{background:var(--danger-soft);color:var(--danger)}
 .product-meta{font-size:.8rem;color:var(--muted);margin-top:3px}
+textarea.form-input{resize:vertical;min-height:58px}
+.product-desc{font-size:.82rem;color:var(--text);opacity:.85;margin-top:5px;white-space:pre-wrap;word-break:break-word}
 .product-prices{text-align:right}
 .price-usd{font-weight:800;font-size:1rem;color:var(--accent)}
 .price-ves{font-size:.84rem;font-weight:600;color:var(--text)}
@@ -95,6 +97,11 @@ button:active:not(:disabled){transform:scale(.98)}
 .sale-items{font-size:.84rem;margin-bottom:6px}
 .sale-bottom{display:flex;justify-content:space-between;align-items:center;font-size:.86rem;font-weight:700}
 .empty-state{text-align:center;padding:26px 14px;color:var(--muted);font-size:.88rem;border:1px dashed var(--border);border-radius:12px}
+[hidden]{display:none!important}
+.ver{font-size:.7rem;font-weight:700;background:var(--accent-soft);color:var(--accent);padding:2px 8px;border-radius:999px;vertical-align:middle;margin-left:4px}
+.closure-items{font-size:.84rem;max-height:200px;overflow-y:auto;margin-top:6px;line-height:1.6}
+.closure-detail{margin-top:8px;border-top:1px dashed var(--border);padding-top:8px;font-size:.82rem}
+.closure-sale{margin-bottom:7px}
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:100}
 .modal-backdrop.open{display:flex}
 .modal{width:100%;max-width:440px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
@@ -143,7 +150,7 @@ button:active:not(:disabled){transform:scale(.98)}
     <div class="brand">
       <div class="brand-badge">CJ</div>
       <div>
-        <h1>Cj custom</h1>
+        <h1>Cj custom <span class="ver">v5</span></h1>
         <p>Inventario alfabético, cálculo con ganancia, lista de pedidos y ventas</p>
       </div>
     </div>
@@ -156,6 +163,7 @@ button:active:not(:disabled){transform:scale(.98)}
         <label for="marginInput">Ganancia (%):</label>
         <input type="number" id="marginInput" step="1" min="0" value="35" />
       </div>
+      <button class="btn-primary" id="installBtn" type="button" hidden>⬇ Instalar en PC</button>
       <button class="btn-secondary" id="darkModeBtn" type="button" title="Cambiar tema">🌙 Modo Oscuro</button>
       <button class="btn-soft-danger" id="closeAppBtn" type="button" title="Cerrar aplicación">Cerrar</button>
     </div>
@@ -165,7 +173,8 @@ button:active:not(:disabled){transform:scale(.98)}
     <div class="stat-card"><div class="stat-label">Productos Registrados</div><div class="stat-value" id="statTotalProducts">0</div><div class="stat-sub" id="statTotalUnits">0 unidades en stock</div></div>
     <div class="stat-card"><div class="stat-label">Por Agotarse (≤ 3)</div><div class="stat-value" style="color:var(--warn)" id="statLowStock">0</div><div class="stat-sub">Quedan 1 a 3 unidades</div></div>
     <div class="stat-card"><div class="stat-label">Agotados (0)</div><div class="stat-value" style="color:var(--danger)" id="statOutStock">0</div><div class="stat-sub">Sin disponibilidad</div></div>
-    <div class="stat-card"><div class="stat-label">Ventas Registradas</div><div class="stat-value" style="color:var(--success)" id="statSalesCount">0</div><div class="stat-sub" id="statSalesTotal">$0.00 / Bs 0,00</div></div>
+    <div class="stat-card"><div class="stat-label">Ventas sin cerrar</div><div class="stat-value" style="color:var(--success)" id="statSalesCount">0</div><div class="stat-sub" id="statSalesTotal">$0.00 / Bs 0,00</div></div>
+    <div class="stat-card"><div class="stat-label">Total cerrado</div><div class="stat-value" style="color:var(--accent)" id="statClosedUsd">$0.00</div><div class="stat-sub" id="statClosedSub">0 cierre(s) / Bs 0,00</div></div>
   </section>
 
   <div class="main-grid">
@@ -177,6 +186,10 @@ button:active:not(:disabled){transform:scale(.98)}
             <div class="field"><label for="prodName">Nombre del producto</label><input type="text" id="prodName" class="form-input" placeholder="Ej. Franela Oversize" required /></div>
             <div class="field"><label for="prodCost">Costo base / compra ($)</label><input type="number" id="prodCost" class="form-input" step="0.01" min="0" placeholder="0.00" required /></div>
             <div class="field"><label for="prodQty">Cantidad disponible</label><input type="number" id="prodQty" class="form-input" step="1" min="0" value="1" required /></div>
+          </div>
+          <div class="field" style="margin-bottom:12px">
+            <label for="prodDesc">Descripción (opcional)</label>
+            <textarea id="prodDesc" class="form-input" rows="2" maxlength="300" placeholder="Ej. Talla M, color negro, algodón 100%"></textarea>
           </div>
           <div class="preview-bar" id="newProductPreview">
             <span>Precio de venta (+35%): <strong>$0.00</strong></span>
@@ -197,7 +210,7 @@ button:active:not(:disabled){transform:scale(.98)}
           <button type="button" class="tab-btn tab-danger" data-tab="out" id="tabOut" role="tab" aria-selected="false">Agotados (<span id="countOut">0</span>)</button>
         </div>
         <div style="margin-bottom:12px">
-          <input type="search" id="searchInput" class="search-input" placeholder="Buscar producto por nombre..." aria-label="Buscar producto por nombre" />
+          <input type="search" id="searchInput" class="search-input" placeholder="Buscar por nombre o descripción..." aria-label="Buscar producto por nombre o descripción" />
         </div>
         <div class="product-list" id="productList"></div>
       </div>
@@ -223,10 +236,33 @@ button:active:not(:disabled){transform:scale(.98)}
 
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Historial de Ventas</h2>
-          <button type="button" class="btn-soft-danger btn-sm" id="clearAllSalesBtn">Borrar todo el historial</button>
+          <h2 class="card-title">Ventas del día</h2>
+          <div class="product-actions">
+            <button type="button" class="btn-primary btn-sm" id="closeDayBtn">📅 Cierre del día</button>
+            <button type="button" class="btn-soft-danger btn-sm" id="clearAllSalesBtn">Borrar ventas sin cerrar</button>
+          </div>
         </div>
         <div id="salesHistoryList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Cierre del día</h2>
+          <span style="font-size:.78rem;color:var(--muted)">Historial por día</span>
+        </div>
+        <div id="closuresList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Historial de ventas</h2>
+          <span style="font-size:.78rem;color:var(--muted)">Todas las ventas, de cualquier día</span>
+        </div>
+        <div class="preview-bar" id="allSalesSummary"></div>
+        <div style="margin-bottom:12px">
+          <input type="search" id="historySearch" class="search-input" placeholder="Buscar por cliente o producto..." aria-label="Buscar en el historial de ventas" />
+        </div>
+        <div class="product-list" id="allSalesList"></div>
       </div>
     </div>
   </div>
@@ -240,6 +276,7 @@ button:active:not(:disabled){transform:scale(.98)}
       <div class="field" style="margin-bottom:10px"><label for="editProdName">Nombre</label><input type="text" id="editProdName" class="form-input" required /></div>
       <div class="field" style="margin-bottom:10px"><label for="editProdCost">Costo base ($)</label><input type="number" id="editProdCost" class="form-input" step="0.01" min="0" required /></div>
       <div class="field" style="margin-bottom:10px"><label for="editProdQty">Cantidad en stock</label><input type="number" id="editProdQty" class="form-input" step="1" min="0" required /></div>
+      <div class="field" style="margin-bottom:10px"><label for="editProdDesc">Descripción (opcional)</label><textarea id="editProdDesc" class="form-input" rows="3" maxlength="300"></textarea></div>
       <div class="preview-bar" id="editProductPreview">
         <span>Precio (+35%): <strong>$0.00</strong></span>
         <span>En Bs: <strong>Bs 0,00</strong></span>
@@ -249,6 +286,17 @@ button:active:not(:disabled){transform:scale(.98)}
         <button type="submit" class="btn-primary">Guardar Cambios</button>
       </div>
     </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="closeDayModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="closeDayTitle" hidden>
+  <div class="modal">
+    <h3 id="closeDayTitle">Cierre del día</h3>
+    <div id="closeDaySummary"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" id="cancelCloseDayBtn">Cancelar</button>
+      <button type="button" class="btn-success" id="confirmCloseDayBtn">Confirmar cierre</button>
+    </div>
   </div>
 </div>
 
@@ -298,6 +346,7 @@ const STORAGE_KEYS = {
   cart: "cj_custom_cart_v1",
   rate: "cj_custom_usd_rate_v1",
   margin: "cj_custom_margin_v1",
+  closures: "cj_custom_closures_v1",
   dark: "cj_custom_dark_mode_v1"
 };
 
@@ -323,7 +372,8 @@ function sanitizeProducts(rawProducts) {
     let id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : generateId();
     if (seenIds.has(id)) id = generateId();
     seenIds.add(id);
-    valid.push({ id, name, cost: Math.max(0, safeNumber(item.cost, 0)), qty: Math.max(0, safeInt(item.qty, 0)) });
+    const description = typeof item.description === "string" ? item.description.trim().slice(0, 300) : "";
+    valid.push({ id, name, description, cost: Math.max(0, safeNumber(item.cost, 0)), qty: Math.max(0, safeInt(item.qty, 0)) });
   }
   return valid;
 }
@@ -367,7 +417,47 @@ function sanitizeSales(rawSales) {
       : [];
     const calculatedTotal = items.reduce((acc, it) => acc + it.subtotalUsd, 0);
     const totalUsd = Math.max(0, safeNumber(s.totalUsd, calculatedTotal));
-    valid.push({ id, date, client, items, totalUsd, rateUsed });
+    valid.push({ id, date, ts: safeNumber(s.ts, 0), client, items, totalUsd, rateUsed });
+  }
+  return valid;
+}
+
+function buildItemsSummary(sales) {
+  const map = new Map();
+  for (const s of sales) {
+    for (const it of (s.items || [])) {
+      const key = String(it.name).trim().toLowerCase();
+      const cur = map.get(key) || { name: it.name, qty: 0, subtotalUsd: 0 };
+      cur.qty += safeInt(it.qty, 0);
+      cur.subtotalUsd += safeNumber(it.subtotalUsd, 0);
+      map.set(key, cur);
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => String(a.name).localeCompare(String(b.name), "es", { sensitivity: "base" }));
+}
+
+function sanitizeClosures(rawClosures) {
+  if (!Array.isArray(rawClosures)) return [];
+  const valid = [];
+  for (const c of rawClosures) {
+    if (!c || typeof c !== "object") continue;
+    const sales = sanitizeSales(c.sales);
+    const id = typeof c.id === "string" && c.id.trim() ? c.id.trim() : generateId();
+    const items = Array.isArray(c.items)
+      ? c.items
+          .filter(i => i && typeof i === "object" && typeof i.name === "string" && i.name.trim())
+          .map(i => ({ name: i.name.trim(), qty: Math.max(0, safeInt(i.qty, 0)), subtotalUsd: Math.max(0, safeNumber(i.subtotalUsd, 0)) }))
+      : buildItemsSummary(sales);
+    valid.push({
+      id,
+      num: Math.max(1, safeInt(c.num, valid.length + 1)),
+      ts: safeNumber(c.ts, 0),
+      salesCount: Math.max(0, safeInt(c.salesCount, sales.length)),
+      totalUsd: Math.max(0, safeNumber(c.totalUsd, 0)),
+      totalVes: Math.max(0, safeNumber(c.totalVes, 0)),
+      items,
+      sales
+    });
   }
   return valid;
 }
@@ -380,10 +470,14 @@ const savedMargin = rawSavedMargin !== null ? safeNumber(rawSavedMargin, 35) : 3
 const initialProducts = sanitizeProducts(loadJSON(STORAGE_KEYS.products, defaultProducts));
 const initialCart = sanitizeCart(loadJSON(STORAGE_KEYS.cart, []), initialProducts);
 const initialSales = sanitizeSales(loadJSON(STORAGE_KEYS.sales, []));
+const initialClosures = sanitizeClosures(loadJSON(STORAGE_KEYS.closures, []));
 
 let state = {
   products: initialProducts,
   sales: initialSales,
+  closures: initialClosures,
+  openClosures: new Set(),
+  historyQuery: "",
   cart: initialCart,
   usdRate: savedRate >= 0 ? savedRate : 45.00,
   margin: savedMargin >= 0 ? savedMargin : 35,
@@ -398,6 +492,7 @@ let confirmClearSalesTimer = null;
 function saveState() {
   storageSet(STORAGE_KEYS.products, JSON.stringify(state.products));
   storageSet(STORAGE_KEYS.sales, JSON.stringify(state.sales));
+  storageSet(STORAGE_KEYS.closures, JSON.stringify(state.closures));
   storageSet(STORAGE_KEYS.cart, JSON.stringify(state.cart));
   storageSet(STORAGE_KEYS.rate, String(state.usdRate));
   storageSet(STORAGE_KEYS.margin, String(state.margin));
@@ -421,6 +516,9 @@ function formatUsd(val) { return "$" + (Number.isFinite(Number(val)) ? Number(va
 function formatVes(usdVal) {
   const ves = (Number.isFinite(Number(usdVal)) ? Number(usdVal) : 0) * (Number.isFinite(Number(state.usdRate)) ? Number(state.usdRate) : 0);
   return "Bs " + ves.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function formatBs(ves) {
+  return "Bs " + (Number.isFinite(Number(ves)) ? Number(ves) : 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 function escapeHtml(str) {
   return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -455,6 +553,10 @@ function renderStats() {
   document.getElementById("statOutStock").textContent = outStockCount;
   document.getElementById("statSalesCount").textContent = salesCount;
   document.getElementById("statSalesTotal").textContent = `${formatUsd(salesTotalUsd)} / ${formatVes(salesTotalUsd)}`;
+  const closedUsd = state.closures.reduce((acc, c) => acc + c.totalUsd, 0);
+  const closedVes = state.closures.reduce((acc, c) => acc + c.totalVes, 0);
+  document.getElementById("statClosedUsd").textContent = formatUsd(closedUsd);
+  document.getElementById("statClosedSub").textContent = `${state.closures.length} cierre(s) / ${formatBs(closedVes)}`;
   document.getElementById("countAll").textContent = totalProducts;
   document.getElementById("countLow").textContent = lowStockCount;
   document.getElementById("countOut").textContent = outStockCount;
@@ -464,7 +566,7 @@ function renderProducts() {
   const listEl = document.getElementById("productList");
   const q = state.searchQuery.trim().toLowerCase();
   const items = getSortedProducts().filter(p => {
-    if (q && !String(p.name).toLowerCase().includes(q)) return false;
+    if (q && !(String(p.name) + " " + String(p.description || "")).toLowerCase().includes(q)) return false;
     if (state.activeTab === "low") return p.qty > 0 && p.qty <= 3;
     if (state.activeTab === "out") return p.qty === 0;
     return true;
@@ -484,6 +586,7 @@ function renderProducts() {
         <div class="product-main">
           <div class="product-name"><span>${escapeHtml(p.name)}</span>${badge}</div>
           <div class="product-meta">Costo base: ${formatUsd(p.cost)} · Ganancia: ${escapeHtml(state.margin)}% · Stock: ${p.qty} ud.</div>
+          ${p.description ? `<div class="product-desc">${escapeHtml(p.description)}</div>` : ""}
         </div>
         <div class="product-prices">
           <div class="price-usd">${formatUsd(unitPriceUsd)}</div>
@@ -634,6 +737,7 @@ function markOrderAsSold() {
   state.sales.unshift({
     id: generateId(),
     date: new Date().toLocaleString("es-VE"),
+    ts: Date.now(),
     client: clientName,
     items: soldItems,
     totalUsd,
@@ -680,7 +784,8 @@ function deleteSale(saleId) {
   saveState();
   renderStats();
   renderSalesHistory();
-  showToast("Venta eliminada del historial");
+  renderAllSales();
+  showToast("Venta eliminada");
 }
 
 function clearAllSales() {
@@ -689,22 +794,205 @@ function clearAllSales() {
   if (!confirmClearSalesPending) {
     confirmClearSalesPending = true;
     btn.textContent = "Pulsa de nuevo para confirmar";
-    showToast("Pulsa otra vez en 'Borrar todo el historial' para confirmar");
+    showToast("Pulsa otra vez en 'Borrar ventas sin cerrar' para confirmar");
     clearTimeout(confirmClearSalesTimer);
     confirmClearSalesTimer = setTimeout(() => {
       confirmClearSalesPending = false;
-      btn.textContent = "Borrar todo el historial";
+      btn.textContent = "Borrar ventas sin cerrar";
     }, 3500);
     return;
   }
   clearTimeout(confirmClearSalesTimer);
   confirmClearSalesPending = false;
-  btn.textContent = "Borrar todo el historial";
+  btn.textContent = "Borrar ventas sin cerrar";
   state.sales = [];
   saveState();
   renderStats();
   renderSalesHistory();
-  showToast("Historial de ventas borrado");
+  renderAllSales();
+  showToast("Ventas sin cerrar borradas");
+}
+
+function summarizeSales(sales) {
+  const totalUsd = sales.reduce((a, s) => a + safeNumber(s.totalUsd, 0), 0);
+  const totalVes = sales.reduce((a, s) => a + safeNumber(s.totalUsd, 0) * safeNumber(s.rateUsed, state.usdRate), 0);
+  return { totalUsd, totalVes, items: buildItemsSummary(sales) };
+}
+
+function formatClosureDate(ts) {
+  const d = new Date(ts);
+  if (!Number.isFinite(d.getTime()) || !ts) return "Fecha desconocida";
+  const day = d.toLocaleDateString("es-VE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const time = d.toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" });
+  return day.charAt(0).toUpperCase() + day.slice(1) + " · " + time;
+}
+
+const closeDayModalBackdrop = document.getElementById("closeDayModalBackdrop");
+let lastFocusedBeforeCloseDay = null;
+
+function openCloseDayModal() {
+  if (state.sales.length === 0) { showToast("No hay ventas sin cerrar"); return; }
+  const sum = summarizeSales(state.sales);
+  document.getElementById("closeDaySummary").innerHTML = `
+    <p style="font-size:.88rem;color:var(--muted);margin-bottom:10px">Se guardarán <strong>${state.sales.length}</strong> venta(s) en un cierre y la lista de ventas quedará vacía para el próximo día.</p>
+    <div class="preview-bar"><span>Total vendido: <strong>${formatUsd(sum.totalUsd)}</strong></span><span><strong>${formatBs(sum.totalVes)}</strong></span></div>
+    <div class="closure-items">${sum.items.map(i => `${i.qty}x ${escapeHtml(i.name)} (${formatUsd(i.subtotalUsd)})`).join("<br>")}</div>`;
+  lastFocusedBeforeCloseDay = document.activeElement;
+  appMain.inert = true;
+  closeDayModalBackdrop.hidden = false;
+  closeDayModalBackdrop.classList.add("open");
+  document.getElementById("confirmCloseDayBtn").focus();
+}
+
+function closeCloseDayModal() {
+  closeDayModalBackdrop.classList.remove("open");
+  closeDayModalBackdrop.hidden = true;
+  appMain.inert = false;
+  if (lastFocusedBeforeCloseDay && typeof lastFocusedBeforeCloseDay.focus === "function") lastFocusedBeforeCloseDay.focus();
+}
+
+function confirmCloseDay() {
+  if (state.sales.length === 0) { closeCloseDayModal(); return; }
+  const sum = summarizeSales(state.sales);
+  const num = state.closures.reduce((m, c) => Math.max(m, c.num), 0) + 1;
+  state.closures.unshift({
+    id: generateId(),
+    num,
+    ts: Date.now(),
+    salesCount: state.sales.length,
+    totalUsd: sum.totalUsd,
+    totalVes: sum.totalVes,
+    items: sum.items,
+    sales: state.sales
+  });
+  state.sales = [];
+  saveState();
+  closeCloseDayModal();
+  renderStats();
+  renderSalesHistory();
+  renderClosures();
+  renderAllSales();
+  showToast(`Cierre del día #${num} guardado`);
+}
+
+let pendingDeleteClosureId = null;
+let pendingDeleteClosureTimer = null;
+
+function renderClosures() {
+  const el = document.getElementById("closuresList");
+  if (state.closures.length === 0) {
+    el.innerHTML = `<div class="empty-state">Aún no hay ningún cierre del día. Al terminar el día pulsa "📅 Cierre del día".</div>`;
+    return;
+  }
+  el.innerHTML = state.closures.map(c => {
+    const isOpen = state.openClosures.has(c.id);
+    const sid = escapeHtml(c.id);
+    const itemsText = c.items.map(i => `${i.qty}x ${escapeHtml(i.name)} (${formatUsd(i.subtotalUsd)})`).join(", ");
+    const detail = isOpen
+      ? `<div class="closure-detail">${c.sales.map(s => `
+          <div class="closure-sale">
+            <strong>${escapeHtml(s.client || "Cliente mostrador")}</strong> <span class="sale-date">${escapeHtml(s.date || "")}</span>
+            <div>${(s.items || []).map(i => `${safeInt(i.qty, 0)}x ${escapeHtml(i.name)}`).join(", ")} — ${formatUsd(s.totalUsd)}</div>
+          </div>`).join("")}</div>`
+      : "";
+    return `
+      <div class="sale-card">
+        <div class="sale-top">
+          <strong style="font-size:.9rem">Cierre #${c.num}</strong>
+          <span class="sale-date">${escapeHtml(formatClosureDate(c.ts))}</span>
+        </div>
+        <div class="sale-items">${c.salesCount} venta(s): ${itemsText}</div>
+        <div class="sale-bottom">
+          <div>
+            <span style="color:var(--success)">${formatUsd(c.totalUsd)}</span>
+            <span style="color:var(--muted);font-weight:500"> · ${formatBs(c.totalVes)}</span>
+          </div>
+          <div class="product-actions">
+            <button type="button" class="btn-secondary btn-sm" data-toggle-closure="${sid}">${isOpen ? "Ocultar" : "Ver detalle"}</button>
+            <button type="button" class="btn-soft-danger btn-sm" data-delete-closure="${sid}">${pendingDeleteClosureId === c.id ? "¿Seguro?" : "Borrar"}</button>
+          </div>
+        </div>
+        ${detail}
+      </div>`;
+  }).join("");
+}
+
+function deleteClosure(id) {
+  if (pendingDeleteClosureId !== id) {
+    pendingDeleteClosureId = id;
+    renderClosures();
+    showToast("Pulsa otra vez para borrar este cierre");
+    clearTimeout(pendingDeleteClosureTimer);
+    pendingDeleteClosureTimer = setTimeout(() => { pendingDeleteClosureId = null; renderClosures(); }, 3500);
+    return;
+  }
+  clearTimeout(pendingDeleteClosureTimer);
+  pendingDeleteClosureId = null;
+  state.closures = state.closures.filter(c => c.id !== id);
+  state.openClosures.delete(id);
+  saveState();
+  renderStats();
+  renderClosures();
+  renderAllSales();
+  showToast("Cierre eliminado");
+}
+
+function getAllSales() {
+  const all = [];
+  for (const s of state.sales) all.push({ sale: s, label: "Sin cerrar", closed: false });
+  for (const c of state.closures) {
+    for (const s of c.sales) all.push({ sale: s, label: `Cierre #${c.num}`, closed: true });
+  }
+  // Más recientes primero; las ventas sin fecha guardada conservan su orden
+  return all
+    .map((x, i) => ({ ...x, i }))
+    .sort((a, b) => (safeNumber(b.sale.ts, 0) - safeNumber(a.sale.ts, 0)) || (a.i - b.i));
+}
+
+function renderAllSales() {
+  const listEl = document.getElementById("allSalesList");
+  const summaryEl = document.getElementById("allSalesSummary");
+  const all = getAllSales();
+
+  const totalUsd = all.reduce((a, x) => a + safeNumber(x.sale.totalUsd, 0), 0);
+  const totalVes = all.reduce((a, x) => a + safeNumber(x.sale.totalUsd, 0) * safeNumber(x.sale.rateUsed, state.usdRate), 0);
+  const units = all.reduce((a, x) => a + (x.sale.items || []).reduce((b, i) => b + safeInt(i.qty, 0), 0), 0);
+  summaryEl.innerHTML = `
+    <span><strong>${all.length}</strong> venta(s) · ${units} unidad(es)</span>
+    <span>Total: <strong>${formatUsd(totalUsd)}</strong> · <strong>${formatBs(totalVes)}</strong></span>`;
+
+  const q = state.historyQuery.trim().toLowerCase();
+  const rows = !q ? all : all.filter(x => {
+    const text = [x.sale.client || "", x.label, ...(x.sale.items || []).map(i => i.name)].join(" ").toLowerCase();
+    return text.includes(q);
+  });
+
+  if (rows.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">${all.length === 0 ? "Aún no hay ventas registradas." : "No hay ventas que coincidan con la búsqueda."}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = rows.map(x => {
+    const s = x.sale;
+    const itemsText = (s.items || []).map(i => `${safeInt(i.qty, 0)}x ${escapeHtml(i.name)} (${formatUsd(i.subtotalUsd)})`).join(", ");
+    const rate = safeNumber(s.rateUsed, state.usdRate);
+    const ves = safeNumber(s.totalUsd, 0) * rate;
+    return `
+      <div class="sale-card" style="margin-bottom:0">
+        <div class="sale-top">
+          <strong style="font-size:.9rem">${escapeHtml(s.client || "Cliente mostrador")}</strong>
+          <span class="sale-date">${escapeHtml(s.date || "")}</span>
+        </div>
+        <div class="sale-items">${itemsText}</div>
+        <div class="sale-bottom">
+          <div>
+            <span style="color:var(--success)">${formatUsd(s.totalUsd)}</span>
+            <span style="color:var(--muted);font-weight:500"> · ${formatBs(ves)}</span>
+          </div>
+          <span class="badge ${x.closed ? "badge-ok" : "badge-low"}">${escapeHtml(x.label)}</span>
+        </div>
+      </div>`;
+  }).join("");
 }
 
 function deleteProduct(productId) {
@@ -728,6 +1016,7 @@ function openEditModal(productId) {
   document.getElementById("editProdName").value = prod.name;
   document.getElementById("editProdCost").value = prod.cost;
   document.getElementById("editProdQty").value = prod.qty;
+  document.getElementById("editProdDesc").value = prod.description || "";
   updatePreviews();
   appMain.inert = true;
   editModalBackdrop.hidden = false;
@@ -756,6 +1045,8 @@ function renderAll() {
   renderProducts();
   renderCart();
   renderSalesHistory();
+  renderClosures();
+  renderAllSales();
 }
 
 document.getElementById("darkModeBtn").addEventListener("click", () => {
@@ -793,7 +1084,8 @@ document.getElementById("addProductForm").addEventListener("submit", (e) => {
   const cost = safeNumber(document.getElementById("prodCost").value, NaN);
   const qty = safeInt(document.getElementById("prodQty").value, NaN);
   if (!name || Number.isNaN(cost) || cost < 0 || Number.isNaN(qty) || qty < 0) { showToast("Revisa el nombre, costo y cantidad"); return; }
-  state.products.push({ id: generateId(), name, cost, qty });
+  const description = document.getElementById("prodDesc").value.trim().slice(0, 300);
+  state.products.push({ id: generateId(), name, description, cost, qty });
   saveState();
   e.target.reset();
   document.getElementById("prodQty").value = 1;
@@ -812,6 +1104,7 @@ document.getElementById("editProductForm").addEventListener("submit", (e) => {
   const prod = state.products.find(p => p.id === id);
   if (!prod || !name || Number.isNaN(cost) || cost < 0 || Number.isNaN(qty) || qty < 0) { showToast("Datos inválidos para editar"); return; }
   prod.name = name;
+  prod.description = document.getElementById("editProdDesc").value.trim().slice(0, 300);
   prod.cost = cost;
   prod.qty = qty;
   saveState();
@@ -826,6 +1119,7 @@ editModalBackdrop.addEventListener("click", (e) => { if (e.target === editModalB
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (editModalBackdrop.classList.contains("open")) closeEditModal();
+    else if (closeDayModalBackdrop.classList.contains("open")) closeCloseDayModal();
     else if (exitScreen.classList.contains("show")) closeExitScreen();
   }
 });
@@ -895,7 +1189,50 @@ document.getElementById("clearCartBtn").addEventListener("click", () => {
 document.getElementById("markSoldBtn").addEventListener("click", markOrderAsSold);
 document.getElementById("clearAllSalesBtn").addEventListener("click", clearAllSales);
 
+document.getElementById("historySearch").addEventListener("input", (e) => {
+  state.historyQuery = e.target.value;
+  renderAllSales();
+});
+
+document.getElementById("closeDayBtn").addEventListener("click", openCloseDayModal);
+document.getElementById("cancelCloseDayBtn").addEventListener("click", closeCloseDayModal);
+document.getElementById("confirmCloseDayBtn").addEventListener("click", confirmCloseDay);
+closeDayModalBackdrop.addEventListener("click", (e) => { if (e.target === closeDayModalBackdrop) closeCloseDayModal(); });
+
+document.getElementById("closuresList").addEventListener("click", (e) => {
+  const toggleBtn = e.target.closest("button[data-toggle-closure]");
+  if (toggleBtn) {
+    const id = toggleBtn.dataset.toggleClosure;
+    if (state.openClosures.has(id)) state.openClosures.delete(id);
+    else state.openClosures.add(id);
+    renderClosures();
+    return;
+  }
+  const delBtn = e.target.closest("button[data-delete-closure]");
+  if (delBtn) deleteClosure(delBtn.dataset.deleteClosure);
+});
+
 renderAll();
+
+// Botón "Instalar en PC": aparece solo si el navegador permite instalar la app
+const installBtn = document.getElementById("installBtn");
+let deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  installBtn.hidden = false;
+});
+installBtn.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  try { await deferredInstallPrompt.userChoice; } catch {}
+  deferredInstallPrompt = null;
+  installBtn.hidden = true;
+});
+window.addEventListener("appinstalled", () => {
+  installBtn.hidden = true;
+  showToast("App instalada");
+});
 
 // Registro del service worker (permite instalar la app y usarla sin conexión)
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
