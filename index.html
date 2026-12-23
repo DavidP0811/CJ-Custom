@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Cj custom v6 — Inventario y Ventas</title>
+<title>Cj custom v7 — Inventario y Ventas</title>
 <link rel="manifest" href="manifest.webmanifest" />
 <meta name="theme-color" content="#6d28d9" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -150,7 +150,7 @@ textarea.form-input{resize:vertical;min-height:58px}
     <div class="brand">
       <div class="brand-badge">CJ</div>
       <div>
-        <h1>Cj custom <span class="ver">v6</span></h1>
+        <h1>Cj custom <span class="ver">v7</span></h1>
         <p>Inventario alfabético, cálculo con ganancia, lista de pedidos y ventas</p>
       </div>
     </div>
@@ -158,10 +158,6 @@ textarea.form-input{resize:vertical;min-height:58px}
       <div class="rate-box">
         <label for="usdRateInput">Dólar (Bs/$):</label>
         <input type="number" id="usdRateInput" step="0.01" min="0" value="45.00" />
-      </div>
-      <div class="rate-box">
-        <label for="marginInput">Ganancia (%):</label>
-        <input type="number" id="marginInput" step="1" min="0" value="35" />
       </div>
       <button class="btn-primary" id="installBtn" type="button" hidden>⬇ Instalar en PC</button>
       <button class="btn-secondary" id="darkModeBtn" type="button" title="Cambiar tema">🌙 Modo Oscuro</button>
@@ -185,7 +181,7 @@ textarea.form-input{resize:vertical;min-height:58px}
           <div class="form-grid">
             <div class="field"><label for="prodName">Nombre del producto</label><input type="text" id="prodName" class="form-input" placeholder="Ej. Franela Oversize" required /></div>
             <div class="field"><label for="prodCost">Costo base / compra ($)</label><input type="number" id="prodCost" class="form-input" step="0.01" min="0" placeholder="0.00" required /></div>
-            <div class="field"><label for="prodMargin">Ganancia % (opcional)</label><input type="number" id="prodMargin" class="form-input" step="0.1" min="0" placeholder="General" /></div>
+            <div class="field"><label for="prodMargin">Ganancia (%)</label><input type="number" id="prodMargin" class="form-input" step="0.1" min="0" placeholder="Ej. 30" required /></div>
             <div class="field"><label for="prodQty">Cantidad disponible</label><input type="number" id="prodQty" class="form-input" step="1" min="0" value="1" required /></div>
           </div>
           <div class="field" style="margin-bottom:12px">
@@ -276,7 +272,7 @@ textarea.form-input{resize:vertical;min-height:58px}
       <input type="hidden" id="editProdId" />
       <div class="field" style="margin-bottom:10px"><label for="editProdName">Nombre</label><input type="text" id="editProdName" class="form-input" required /></div>
       <div class="field" style="margin-bottom:10px"><label for="editProdCost">Costo base ($)</label><input type="number" id="editProdCost" class="form-input" step="0.01" min="0" required /></div>
-      <div class="field" style="margin-bottom:10px"><label for="editProdMargin">Ganancia % (vacío = usar la general)</label><input type="number" id="editProdMargin" class="form-input" step="0.1" min="0" placeholder="General" /></div>
+      <div class="field" style="margin-bottom:10px"><label for="editProdMargin">Ganancia (%)</label><input type="number" id="editProdMargin" class="form-input" step="0.1" min="0" placeholder="Ej. 30" required /></div>
       <div class="field" style="margin-bottom:10px"><label for="editProdQty">Cantidad en stock</label><input type="number" id="editProdQty" class="form-input" step="1" min="0" required /></div>
       <div class="field" style="margin-bottom:10px"><label for="editProdDesc">Descripción (opcional)</label><textarea id="editProdDesc" class="form-input" rows="3" maxlength="300"></textarea></div>
       <div class="preview-bar" id="editProductPreview">
@@ -376,7 +372,7 @@ function sanitizeProducts(rawProducts) {
     seenIds.add(id);
     const description = typeof item.description === "string" ? item.description.trim().slice(0, 300) : "";
     const rawMargin = item.margin === null || item.margin === undefined || item.margin === "" ? NaN : parseFloat(item.margin);
-    const margin = Number.isFinite(rawMargin) && rawMargin >= 0 ? rawMargin : null;
+    const margin = Number.isFinite(rawMargin) && rawMargin >= 0 ? rawMargin : Math.max(0, safeNumber(savedMargin, 0));
     valid.push({ id, name, description, margin, cost: Math.max(0, safeNumber(item.cost, 0)), qty: Math.max(0, safeInt(item.qty, 0)) });
   }
   return valid;
@@ -546,17 +542,15 @@ function getSortedProducts() {
 function updatePreviews() {
   const newCost = Math.max(0, safeNumber(document.getElementById("prodCost").value, 0));
   const newMargin = readMarginField("prodMargin");
-  const newEff = Number.isFinite(newMargin) ? newMargin : state.margin;
-  const newPrice = calcSalePriceUsd(newCost, newMargin);
-  document.getElementById("prodMargin").placeholder = `General (${state.margin}%)`;
-  document.getElementById("editProdMargin").placeholder = `General (${state.margin}%)`;
+  const newEff = Number.isFinite(newMargin) ? newMargin : 0;
+  const newPrice = calcSalePriceUsd(newCost, newEff);
   document.getElementById("newProductPreview").innerHTML = `
     <span>Precio de venta (+${escapeHtml(newEff)}%): <strong>${formatUsd(newPrice)}</strong></span>
     <span>En Bolívares: <strong>${formatVes(newPrice)}</strong></span>`;
   const editCost = Math.max(0, safeNumber(document.getElementById("editProdCost").value, 0));
   const editMargin = readMarginField("editProdMargin");
-  const editEff = Number.isFinite(editMargin) ? editMargin : state.margin;
-  const editPrice = calcSalePriceUsd(editCost, editMargin);
+  const editEff = Number.isFinite(editMargin) ? editMargin : 0;
+  const editPrice = calcSalePriceUsd(editCost, editEff);
   document.getElementById("editProductPreview").innerHTML = `
     <span>Precio (+${escapeHtml(editEff)}%): <strong>${formatUsd(editPrice)}</strong></span>
     <span>En Bs: <strong>${formatVes(editPrice)}</strong></span>`;
@@ -607,7 +601,7 @@ function renderProducts() {
       <div class="product-item">
         <div class="product-main">
           <div class="product-name"><span>${escapeHtml(p.name)}</span>${badge}</div>
-          <div class="product-meta">Costo base: ${formatUsd(p.cost)} · Ganancia: ${escapeHtml(productMargin(p))}%${hasOwnMargin(p) ? " (propia)" : ""} · Stock: ${p.qty} ud.</div>
+          <div class="product-meta">Costo base: ${formatUsd(p.cost)} · Ganancia: ${escapeHtml(productMargin(p))}% · Stock: ${p.qty} ud.</div>
           ${p.description ? `<div class="product-desc">${escapeHtml(p.description)}</div>` : ""}
         </div>
         <div class="product-prices">
@@ -1062,7 +1056,6 @@ function applyTheme() {
 function renderAll() {
   applyTheme();
   document.getElementById("usdRateInput").value = state.usdRate;
-  document.getElementById("marginInput").value = state.margin;
   updatePreviews();
   renderStats();
   renderProducts();
@@ -1089,15 +1082,6 @@ document.getElementById("usdRateInput").addEventListener("input", (e) => {
   renderSalesHistory();
 });
 
-document.getElementById("marginInput").addEventListener("input", (e) => {
-  const val = safeNumber(e.target.value, 0);
-  state.margin = val >= 0 ? val : 0;
-  saveState();
-  updatePreviews();
-  renderProducts();
-  renderCart();
-});
-
 document.getElementById("prodCost").addEventListener("input", updatePreviews);
 document.getElementById("prodMargin").addEventListener("input", updatePreviews);
 document.getElementById("editProdMargin").addEventListener("input", updatePreviews);
@@ -1110,7 +1094,7 @@ document.getElementById("addProductForm").addEventListener("submit", (e) => {
   const qty = safeInt(document.getElementById("prodQty").value, NaN);
   if (!name || Number.isNaN(cost) || cost < 0 || Number.isNaN(qty) || qty < 0) { showToast("Revisa el nombre, costo y cantidad"); return; }
   const margin = readMarginField("prodMargin");
-  if (Number.isNaN(margin)) { showToast("Revisa el % de ganancia"); return; }
+  if (margin === null || Number.isNaN(margin)) { showToast("Pon el % de ganancia del producto"); return; }
   const description = document.getElementById("prodDesc").value.trim().slice(0, 300);
   state.products.push({ id: generateId(), name, description, margin, cost, qty });
   saveState();
@@ -1131,7 +1115,7 @@ document.getElementById("editProductForm").addEventListener("submit", (e) => {
   const prod = state.products.find(p => p.id === id);
   if (!prod || !name || Number.isNaN(cost) || cost < 0 || Number.isNaN(qty) || qty < 0) { showToast("Datos inválidos para editar"); return; }
   const editedMargin = readMarginField("editProdMargin");
-  if (Number.isNaN(editedMargin)) { showToast("Revisa el % de ganancia"); return; }
+  if (editedMargin === null || Number.isNaN(editedMargin)) { showToast("Pon el % de ganancia del producto"); return; }
   prod.name = name;
   prod.margin = editedMargin;
   prod.description = document.getElementById("editProdDesc").value.trim().slice(0, 300);
@@ -1267,7 +1251,12 @@ window.addEventListener("appinstalled", () => {
 // Registro del service worker (permite instalar la app y usarla sin conexión)
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
+    navigator.serviceWorker.register("sw.js").then((reg) => reg.update()).catch(() => {});
   });
 }
 </script>
